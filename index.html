@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatKoraz - החבר החכם שלך</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .chat-container {
+            width: 90%;
+            max-width: 400px;
+            height: 600px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .chat-header h1 {
+            margin-bottom: 5px;
+            font-size: 24px;
+        }
+        .chat-header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .message {
+            margin-bottom: 15px;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.bot {
+            text-align: left;
+        }
+        .message.user {
+            text-align: right;
+        }
+        .message-content {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .bot .message-content {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        .user .message-content {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        .input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        #userInput {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #eee;
+            border-radius: 25px;
+            outline: none;
+            font-size: 16px;
+        }
+        #userInput:focus {
+            border-color: #667eea;
+        }
+        #sendBtn {
+            padding: 12px 20px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        #sendBtn:hover {
+            transform: scale(1.05);
+        }
+        .typing {
+            text-align: left;
+            margin-bottom: 15px;
+        }
+        .typing .message-content {
+            background: #f0f0f0;
+            color: #666;
+        }
+        .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            margin: 0 2px;
+            animation: typing 1.4s infinite;
+        }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>צ'טי 🤖</h1>
+            <p>החבר החכם שלך - תמיד כאן בשבילך!</p>
+        </div>
+        
+        <div class="messages" id="messages">
+            <div class="message bot">
+                <div class="message-content">
+                    היי! 👋 אני צ'טי, החבר החכם שלך!<br>
+                    איך קוראים לך? אשמח להכיר! 😊
+                </div>
+            </div>
+        </div>
+        
+        <div class="input-area">
+            <div class="input-group">
+                <input type="text" id="userInput" placeholder="כתוב הודעה..." autocomplete="off">
+                <button id="sendBtn">שלח</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userName = '';
+        let chatHistory = [];
+        
+        const smartResponses = {
+            greetings: [
+                'היי {name}! איך אתה היום? 😊',
+                'שלום {name}! מה המצב? 🤗',
+                'ואלק {name}! איך הולך? 😄'
+            ],
+            help: [
+                'אני כאן לעזור! תשאל אותי כל דבר - לימודים, חיים, או סתם לדבר 💪',
+                'בוא נעשה משהו מגניב ביחד! מה אתה רוצה? 🚀',
+                'אני יכול לעזור לך בהכל - רק תגיד מה צריך! 🎯'
+            ],
+            compliments: [
+                'תודה {name}! אתה גם מדהים! 🌟',
+                'איזה חמוד שאתה {name}! 😍',
+                'אתה הכי טוב {name}! 💪'
+            ],
+            unknown: [
+                'זה מעניין {name}! ספר לי עוד על זה 🤔',
+                'לא הבנתי בדיוק {name}, אבל זה נשמע מגניב! 😅',
+                'וואי {name}, אני לומד משהו חדש! תסביר לי עוד 📚'
+            ],
+            study: [
+                'בוא נתחיל ללמוד ביחד {name}! איך אפשר לעזור? 📖',
+                'לימודים זה חשוב {name}! מה אתה לומד עכשיו? 🎓',
+                'אני אעזור לך להבין הכל {name}! 💡'
+            ],
+            encouragement: [
+                'אתה מדהים {name}! תמשיך כך! 🌟',
+                'אמונה בעצמך {name}, אתה יכול הכל! 💪',
+                'יאללה {name}! אני בטוח שתצליח! 🚀'
+            ]
+        };
+
+        function addMessage(content, isUser = false) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+            messageDiv.innerHTML = `<div class="message-content">${content}</div>`;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function showTyping() {
+            const messagesDiv = document.getElementById('messages');
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'typing';
+            typingDiv.id = 'typing';
+            typingDiv.innerHTML = `
+                <div class="message-content">
+                    <span class="dot"></span>
+                    <span class="dot"></span>
+                    <span class="dot"></span>
+                </div>
+            `;
+            messagesDiv.appendChild(typingDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function removeTyping() {
+            const typing = document.getElementById('typing');
+            if (typing) typing.remove();
+        }
+
+        function getSmartResponse(userMessage) {
+            const msg = userMessage.toLowerCase();
+            
+            if (!userName) {
+                if (msg.includes('אני') || msg.includes('קוראים לי') || msg.includes('השם שלי')) {
+                    const nameMatch = userMessage.match(/(אני |קוראים לי |השם שלי )(.*)/); 
+                    if (nameMatch) {
+                        userName = nameMatch[2].trim();
+                        return `נחמד להכיר ${userName}! 🎉 אני צ'טי, החבר החכם שלך. איך אוכל לעזור לך היום?`;
+                    }
+                } else {
+                    userName = userMessage.trim();
+                    return `איזה שם יפה - ${userName}! 😊 מעכשיו אני אכיר אותך. מה אתה אוהב לעשות?`;
+                }
+            }
+
+            if (msg.includes('היי') || msg.includes('שלום') || msg.includes('הלו')) {
+                return smartResponses.greetings[Math.floor(Math.random() * smartResponses.greetings.length)]
+                    .replace('{name}', userName || 'חבר');
+            }
+            
+            if (msg.includes('תודה') || msg.includes('תודה רבה') || msg.includes('מעולה') || msg.includes('אחלה')) {
+                return smartResponses.compliments[Math.floor(Math.random() * smartResponses.compliments.length)]
+                    .replace('{name}', userName || 'חבר');
+            }
+
+            if (msg.includes('עזרה') || msg.includes('תעזור') || msg.includes('לא יודע') || msg.includes('קשה')) {
+                return smartResponses.help[Math.floor(Math.random() * smartResponses.help.length)];
+            }
+
+            if (msg.includes('לימוד') || msg.includes('בית ספר') || msg.includes('קורס') || msg.includes('מבחן')) {
+                return smartResponses.study[Math.floor(Math.random() * smartResponses.study.length)]
+                    .replace('{name}', userName || 'חבר');
+            }
+
+            if (msg.includes('עצוב') || msg.includes('קשה לי') || msg.includes('בעיות')) {
+                return smartResponses.encouragement[Math.floor(Math.random() * smartResponses.encouragement.length)]
+                    .replace('{name}', userName || 'חבר');
+            }
+
+            return smartResponses.unknown[Math.floor(Math.random() * smartResponses.unknown.length)]
+                .replace('{name}', userName || 'חבר');
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const message = input.value.trim();
+            
+            if (message === '') return;
+            
+            addMessage(message, true);
+            input.value = '';
+            
+            showTyping();
+            
+            setTimeout(() => {
+                removeTyping();
+                const response = getSmartResponse(message);
+                addMessage(response);
+            }, 1000 + Math.random() * 1000);
+        }
+
+        document.getElementById('sendBtn').addEventListener('click', sendMessage);
+        document.getElementById('userInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        document.getElementById('userInput').focus();
+    </script>
+</body>
+</html>
